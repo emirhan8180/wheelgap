@@ -570,9 +570,12 @@ def build_stopped_on(text: str, name: str) -> list[tuple[str, str]]:
             in_package = canonicalize_name(line.removeprefix("Collecting ")) == name
             continue
 
-        print(line)
-        if in_package and (meaning := BUILD_MESSAGES.get(line)):
-            results.append((line, meaning))
+        if not in_package:
+            continue
+
+        for message, meaning in BUILD_MESSAGES.items():
+            if message in line:
+                results.append((line, meaning))
 
     return results
 
