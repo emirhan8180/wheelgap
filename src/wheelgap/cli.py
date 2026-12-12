@@ -2276,17 +2276,6 @@ def gap_wheel_fills(
     return fills
 
 
-def print_failures(
-    failures: list[tuple[str, str]],
-    text: str,
-):
-    for name, version in failures:
-        version_text = version if version else "(the log doesn't name the version)"
-        print(f"wheelgap: note: {name} {version_text} failed to build:")
-        for line, meaning in build_stopped_on(text, name):
-            print(f"the build stopped on: {line} ({meaning})")
-
-
 def main(argv: list[str] | None = None, *, project: Path | None = None) -> int:
     """The command line. `project`: the folder whose pyproject.toml and .python-version apply when no input names one
     (the MCP server's check_dist passes the dist folder's project, not the server's working directory)."""
@@ -2836,10 +2825,22 @@ def _main(argv: list[str], project: Path | None = None) -> int:
                     file=sys.stderr,
                 )
             if args.json:
-                output = [{"line": line, "meaning": meaning} for line, meaning in build_stopped_on(log_text, name)]
-                print(json.dumps({"build_stopped_on": output}), indent=2)
+                output = [
+                    {name: [{"line": line, "meaning": meaning} for line, meaning in build_stopped_on(log_text, name)]}
+                    for (name, _) in failures
+                ]
+                print(json.dumps({"build_stopped_on": output}, indent=2))
             else:
-                print_failures(failures, log_text)
+                listed = ", ".join(
+                    f"{name} {version}" if version else f"{name} (the log doesn't name the version)"
+                    for name, version in failures
+                )
+                print(f"wheelgap: note: the install log says these failed to build: {listed}", file=sys.stderr)
+                for name, version in failures:
+                    version_text = version if version else "(the log doesn't name the version)"
+                    print(f"wheelgap: note: {name} {version_text} failed to build:")
+                    for line, meaning in build_stopped_on(log_text, name):
+                        print(f"the build stopped on: {line} ({meaning})")
             sources = [log_source(failures)]
         else:
             if args.dist:
